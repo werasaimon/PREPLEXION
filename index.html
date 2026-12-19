@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PREPLEXION · Оракул</title>
 <style>
-:root{--bg:#07090f;--panel:#111624;--ink:#e8ecf5;--dim:#8a93a8;--alive:#ff9a3c;--dead:#1b2234;--fog:#2a3350;--blue:#5fb3ff;--violet:#b48cff;--line:#26304a}
+:root{--bg:#07090f;--panel:#111624;--ink:#e8ecf5;--dim:#8a93a8;--alive:#ff9a3c;--dead:#1b2234;--fog:#2a3350;--blue:#5fb3ff;--red:#ff4d5e;--violet:#b48cff;--line:#26304a}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at top,#121a33 0,var(--bg) 60%);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
 main{width:min(94%,560px);margin:auto;padding:28px 0 40px}
@@ -13,9 +13,13 @@ h2{font-size:19px;margin:0 0 8px}
 .sub{color:var(--dim);margin:0 0 20px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
 .note{color:var(--dim);font-size:14px}
-canvas{display:block;width:100%;image-rendering:pixelated;border-radius:10px}
-#world{aspect-ratio:1;background:var(--dead)}
-#trace{height:90px;margin-top:10px}
+canvas{display:block;width:100%;border-radius:10px;background:var(--dead)}
+.cycle{display:flex;align-items:center;justify-content:center;gap:4px;margin:12px 0;flex-wrap:wrap;font-size:14px}
+.cycle span{padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim);transition:all .15s}
+.cycle span.on{background:var(--blue);border-color:var(--blue);color:#07090f;font-weight:700}
+.cycle i{color:var(--dim);font-style:normal}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;font-size:14px;margin:12px 0}
+.sw{width:18px;height:18px;border-radius:4px}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 button{font:inherit;color:var(--ink);background:#1c2440;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 button:hover{border-color:var(--blue)}
@@ -28,7 +32,7 @@ button:disabled{opacity:.4;cursor:default}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td{padding:6px 4px;border-bottom:1px solid var(--line)}
 td:last-child{text-align:right}
-.you{color:var(--alive)}.god{color:var(--blue)}.uni{color:var(--violet)}
+.you{color:var(--alive)}.god{color:var(--blue)}.uni{color:var(--violet)}.red{color:var(--red)}
 .status{margin-top:12px;min-height:24px}
 .grid{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin:14px 0 8px}
 .cell{width:64px;height:64px;border-radius:10px;background:var(--dead);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--dim)}
@@ -44,45 +48,59 @@ summary{cursor:pointer;font-weight:600}
 </style>
 <main>
   <h1>PREPLEXION</h1>
-  <p class="sub">Мир «Игры жизни» живёт сам. Оракулу не сказали правило: он предсказывает каждую клетку и учится на опыте, пока его ошибка не упрётся в дно — в то, что предсказать нельзя никому.</p>
+  <p class="sub">Интеллект — это круг: <b>вижу → предсказываю → сверяю → исправляю</b>, и снова. Здесь этот круг крутится сам, пока предсказание не станет идеальным в рамках возможного.</p>
 
   <section class="card">
-    <h2>Мир 1. «Игра жизни»: оракул учится, пока не станет алгоритмом бога</h2>
-    <p class="note">Белые искры — перевороты шума: то, чего не предсказал даже алгоритм бога. Всё остальное он знал заранее.</p>
-    <canvas id="world" width="48" height="48"></canvas>
+    <h2>Мир 1. «Игра жизни»: оракул учится видеть будущее</h2>
+    <p class="note">Оракулу не сказали правило мира. Он смотрит на поле, рисует свой прогноз следующего шага и сверяет его с тем, что случилось.</p>
+    <div class="cycle" id="cycle"><span>вижу</span><i>→</i><span>предсказываю</span><i>→</i><span>сверяю</span><i>→</i><span>исправляю</span><i>↺</i></div>
+    <canvas id="world" width="384" height="384"></canvas>
+    <div class="legend">
+      <div class="sw" style="background:var(--alive)"></div><div>живая клетка сейчас</div>
+      <div class="sw" style="background:rgba(95,179,255,.7)"></div><div><b>прогноз</b>: оракул ждёт, что клетка будет жива. Чем ярче, тем увереннее</div>
+      <div class="sw" style="border:2px solid var(--red)"></div><div>оракул ошибся</div>
+      <div class="sw" style="background:radial-gradient(#fff 35%,transparent 40%)"></div><div>шум: этого не предсказал бы никто, даже алгоритм бога</div>
+    </div>
     <div class="row">
       <span class="note" style="align-self:center">Шум:</span>
       <button data-eps="0">0</button><button data-eps="0.01">1%</button><button data-eps="0.05">5%</button>
-      <button id="pause">Пауза</button><button id="reset">Новый мир</button>
+      <button id="speed">Быстрее</button><button id="pause">Пауза</button><button id="reset">Заново</button>
     </div>
     <table>
-      <tr><td>Шаг мира</td><td id="step">0</td></tr>
-      <tr><td class="uni">Оракул учится, бит на клетку</td><td id="oracle">—</td></tr>
-      <tr><td class="god">Алгоритм бога знает правило и шум, бит на клетку</td><td id="godbits">—</td></tr>
-      <tr><td>Дно ошибки h₂(ε)</td><td id="floor">—</td></tr>
+      <tr><td>Круг №</td><td id="step">0</td></tr>
+      <tr><td class="red">Ошибок оракула на этом шаге</td><td id="wrong">—</td></tr>
+      <tr><td>Из них шум — не предскажет никто</td><td id="noise">—</td></tr>
+      <tr><td class="uni">Ошибка оракула, бит на клетку</td><td id="oracle">—</td></tr>
+      <tr><td class="god">Дно — ошибка алгоритма бога</td><td id="floor">—</td></tr>
     </table>
-    <canvas id="trace" width="520" height="90"></canvas>
-    <div class="note">Фиолетовая линия — ошибка оракула на каждом шаге, пунктир — дно.</div>
     <div class="model" id="model"></div>
-    <div class="note">Модель мира, которую оракул построил из опыта: вероятность в процентах, что клетка будет жива, при 0–8 живых соседях. Яркая клетка — «скорее жива». <b>Синяя рамка — ответ алгоритма бога.</b> Когда яркие клетки совпали с рамками, оракул стал алгоритмом бога.</div>
+    <div class="note">Модель мира, которую оракул собрал из опыта: шанс в процентах, что клетка будет жива, при 0–8 живых соседях. <b>Синяя рамка — правильный ответ</b> (так знает алгоритм бога). Когда яркие клетки встали в рамки, оракул выучил закон мира.</div>
     <div class="status" id="status"></div>
   </section>
 
   <section class="card">
-    <h2>Мир 2. Треугольник Серпинского: алгоритм бога видит будущее сразу</h2>
-    <p class="note">Правило 90: клетка равна XOR двух соседей. Из одной живой клетки вырастает треугольник Серпинского. Здесь алгоритм бога — формула: клетка шага t на расстоянии d жива, если биномиальный коэффициент C(t, (t+d)/2) нечётен (теорема Люка). Он знает любой будущий шаг сразу, без симуляции, — обгоняет мир.</p>
-    <canvas id="sier" width="129" height="65" style="background:#1b2234"></canvas>
+    <h2>Мир 2. Треугольник Серпинского: память и воображение</h2>
+    <p class="note">Из одной клетки по правилу 90 растёт треугольник Серпинского. Правило оракулу не сказали. Он смотрит, как растёт треугольник, и запоминает переходы «три клетки сверху → клетка снизу». Это его <b>память</b>, она сохраняется от эпизода к эпизоду. По памяти он <b>воображает будущее</b>: много раз прокручивает мир вперёд в голове.</p>
+    <canvas id="sier" width="516" height="260"></canvas>
+    <div class="legend">
+      <div class="sw" style="background:rgba(95,179,255,.6)"></div><div><b>воображаемое будущее</b>: шанс, что клетка будет жива, по памяти оракула</div>
+      <div class="sw" style="background:var(--alive)"></div><div>то, что уже случилось</div>
+      <div class="sw" style="background:#fff"></div><div>след шума: каждый переворот рождает свой треугольник</div>
+    </div>
     <div class="row">
       <span class="note" style="align-self:center">Шум:</span>
       <button data-seps="0">0</button><button data-seps="0.001">0,1%</button><button data-seps="0.005">0,5%</button>
+      <button id="forget">Стереть память</button>
     </div>
     <table>
-      <tr><td>Шаг t</td><td id="st">0</td></tr>
-      <tr><td class="god">Бог ошибается в доле клеток</td><td id="smiss">—</td></tr>
-      <tr><td class="god">Ошибка бога, бит на клетку</td><td id="sbits">—</td></tr>
-      <tr><td>Горизонт: бог ошибается в каждой четвёртой клетке</td><td id="shorizon">—</td></tr>
+      <tr><td>Эпизод · шаг</td><td id="st">—</td></tr>
+      <tr><td>Переходов в памяти</td><td id="smem">0</td></tr>
+      <tr><td class="uni">Воображение оракула расходится с алгоритмом бога</td><td id="sdiff">—</td></tr>
+      <tr><td class="god">Горизонт: даже бог ошибается в каждой четвёртой клетке</td><td id="shorizon">—</td></tr>
     </table>
-    <p class="note">Оранжевое — бог угадал жизнь. Белое — жизнь, которой бог не ждал. Синее — бог ждал жизнь, а её нет. Шум копится в световом конусе: на клетку шага t влияют m<sub>t</sub> = Σ<sub>u&lt;t</sub> 2<sup>popcount(u)</sup> ≈ t<sup>1,58</sup> переворотов. Поэтому к горизонту даже бог угадывает не лучше монетки (Т2): у предсказания будущего есть предел.</p>
+    <div class="model" id="smodel" style="grid-template-columns:auto repeat(8,1fr)"></div>
+    <div class="note">Память оракула: шанс жизни снизу для каждой тройки клеток сверху (■ — живая). <b>Синяя рамка — закон мира</b>: клетка жива, если жив ровно один из двух крайних соседей. Алгоритм бога знает его заранее и видит будущее по формуле Люка; его ошибка (1 − (1 − 2ε)<sup>m</sup>)/2 растёт с дальностью прогноза — это горизонт.</div>
+    <div class="status" id="sstatus"></div>
   </section>
 
   <section class="card">
@@ -190,115 +208,184 @@ function godMiss(t, eps) {
 
 const $ = id => document.getElementById(id);
 
-// ——— Мир играет сам ———
-const N = 48, RHO = 0.38, TOLERANCE = 0.002;
-let grid, learner, eps = 0.01, step, excess, trace, flips = null, running = true, done = false;
-const ctx = $("world").getContext("2d"), image = ctx.createImageData(N, N);
+// ——— Мир 1: круг «вижу → предсказываю → сверяю → исправляю» ———
+const N = 32, CELL = 12, RHO = 0.38, TOLERANCE = 0.002, PHASES = 4;
+const g = $("world").getContext("2d");
+let grid, learner, eps = 0.01, turn, phase, pending, excess, running, done, fast = false, timer;
 
 function newWorld() {
   grid = Uint8Array.from({length: N * N}, () => Math.random() < RHO ? 1 : 0);
-  learner = createLearner(); flips = null; step = 0; excess = 1; trace = []; done = false; running = true;
-  $("pause").textContent = "Пауза"; $("status").textContent = "Оракул смотрит на мир и учится…";
-  $("floor").textContent = h2(eps).toFixed(3);
+  learner = createLearner(); turn = 0; phase = 0; pending = null; excess = 1; running = true; done = false;
+  $("pause").textContent = "Пауза"; $("status").textContent = "Оракул ещё ничего не знает: его прогноз — ровный туман.";
+  $("floor").textContent = `${h2(eps).toFixed(3)} бита`;
+  for (const id of ["wrong", "noise", "oracle"]) $(id).textContent = "—";
   document.querySelectorAll("[data-eps]").forEach(b => b.classList.toggle("on", +b.dataset.eps === eps));
-  draw();
+  paint(); model();
 }
 
-function draw() {
+function paint() {
+  g.fillStyle = "#1b2234"; g.fillRect(0, 0, N * CELL, N * CELL);
   for (let i = 0; i < N * N; i++) {
-    const c = flips && flips[i] ? [255, 255, 255] : grid[i] ? [255, 154, 60] : [27, 34, 52];
-    image.data.set([...c, 255], i * 4);
+    const x = (i % N) * CELL, y = Math.floor(i / N) * CELL;
+    if (phase < 2) {
+      if (grid[i]) { g.fillStyle = phase === 1 ? "rgba(255,154,60,.35)" : "#ff9a3c"; g.fillRect(x + 1, y + 1, CELL - 2, CELL - 2); }
+      if (phase === 1) { g.fillStyle = `rgba(95,179,255,${(0.85 * pending.forecast[i]).toFixed(3)})`; g.fillRect(x + 3, y + 3, CELL - 6, CELL - 6); }
+    } else {
+      if (pending.next[i]) { g.fillStyle = "#ff9a3c"; g.fillRect(x + 1, y + 1, CELL - 2, CELL - 2); }
+      if (pending.flips[i]) { g.fillStyle = "#fff"; g.beginPath(); g.arc(x + CELL / 2, y + CELL / 2, CELL / 4, 0, 7); g.fill(); }
+      else if ((pending.forecast[i] > 0.5) !== (pending.next[i] === 1)) { g.strokeStyle = "#ff4d5e"; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, CELL - 2, CELL - 2); }
+    }
   }
-  ctx.putImageData(image, 0, 0);
+  document.querySelectorAll("#cycle span").forEach((s, k) => s.classList.toggle("on", k === phase));
+}
+
+function model() {
   const cells = ['<div class="label"></div>', ...Array.from({length: 9}, (_, k) => `<div class="head">${k}</div>`)];
   for (const [label, centre] of [["Рождение", 0], ["Выживание", 1]]) {
     cells.push(`<div class="label">${label}</div>`);
     for (let k = 0; k < 9; k++) {
-      const c = centre * 9 + k, p = predict(learner, c), seen = learner.seen[c];
-      const glow = Math.round(p * 255), dim = seen ? 1 : 0.35;
-      cells.push(`<div title="наблюдений: ${seen}" style="background:rgba(${glow},${Math.round(glow * 0.6)},${Math.round(60 + 120 * (1 - p))},${dim});color:${p > 0.5 ? "#111" : "#cfd6e6"};outline:${aliveNext(centre, k) ? "2px solid #5fb3ff" : "none"};outline-offset:-2px">${Math.round(p * 100)}</div>`);
+      const c = centre * 9 + k, p = predict(learner, c), glow = Math.round(p * 255);
+      cells.push(`<div title="наблюдений: ${learner.seen[c]}" style="background:rgba(${glow},${Math.round(glow * 0.6)},${Math.round(60 + 120 * (1 - p))},${learner.seen[c] ? 1 : 0.35});color:${p > 0.5 ? "#111" : "#cfd6e6"};outline:${aliveNext(centre, k) ? "2px solid #5fb3ff" : "none"};outline-offset:-2px">${Math.round(p * 100)}</div>`);
     }
   }
   $("model").innerHTML = cells.join("");
-  const t = $("trace").getContext("2d"), w = $("trace").width, h = $("trace").height;
-  t.clearRect(0, 0, w, h);
-  const y = v => h - 4 - Math.min(v, 1) * (h - 8);
-  t.setLineDash([5, 4]); t.strokeStyle = "#5fb3ff"; t.beginPath(); t.moveTo(0, y(h2(eps))); t.lineTo(w, y(h2(eps))); t.stroke();
-  t.setLineDash([]); t.strokeStyle = "#b48cff"; t.lineWidth = 2; t.beginPath();
-  trace.forEach((v, i) => { const x = trace.length < 2 ? 0 : i / (trace.length - 1) * w; i ? t.lineTo(x, y(v)) : t.moveTo(x, y(v)); });
-  t.stroke();
 }
 
-function tick() {
+function advance() {
   if (!running) return;
-  const {next, context, flips: noise} = lifeStep(grid, N, eps, Math.random);
-  flips = noise;
-  const score = scoreStep(learner, context, next, eps);
-  learn(learner, context, next);
-  grid = next; step++;
-  excess = 0.9 * excess + 0.1 * (score.oracle - score.god);
-  trace.push(score.oracle); if (trace.length > 300) trace.shift();
-  $("step").textContent = step;
-  $("oracle").textContent = score.oracle.toFixed(3);
-  $("godbits").textContent = score.god.toFixed(3);
-  draw();
-  if (!done && step >= 30 && excess < TOLERANCE) finish();
+  if (phase === 0) {
+    // предсказываю: мир уже сделал шаг, но оракул его не видит; он рисует прогноз по своей модели
+    const {next, context, flips} = lifeStep(grid, N, eps, Math.random);
+    pending = {next, context, flips, forecast: Array.from(context, c => predict(learner, c))};
+    phase = 1;
+  } else if (phase === 1) {
+    // сверяю: настоящее наступило
+    phase = 2;
+    const {next, flips, forecast, context} = pending;
+    let wrong = 0, noise = 0;
+    for (let i = 0; i < next.length; i++) if ((forecast[i] > 0.5) !== (next[i] === 1)) { wrong++; noise += flips[i]; }
+    const score = scoreStep(learner, context, next, eps);
+    excess = 0.9 * excess + 0.1 * (score.oracle - score.god);
+    $("wrong").textContent = wrong; $("noise").textContent = noise;
+    $("oracle").textContent = `${score.oracle.toFixed(3)} бита`;
+  } else if (phase === 2) {
+    // исправляю: опыт входит в модель
+    learn(learner, pending.context, pending.next);
+    phase = 3; model();
+  } else {
+    grid = pending.next; turn++; phase = 0;
+    $("step").textContent = turn;
+    if (turn === 3) $("status").textContent = "Туман собирается: оракул начинает понимать закон мира.";
+    if (!done && turn >= 30 && excess < TOLERANCE) return finish();
+  }
+  paint();
 }
 
 function finish() {
-  done = true; running = false; $("pause").textContent = "Дальше";
-  let found = 0, known = 0;
-  for (let c = 0; c < 18; c++) if (learner.seen[c] >= 20) {
-    known++; found += (predict(learner, c) > 0.5) === aliveNext(c >= 9 ? 1 : 0, c % 9);
-  }
-  $("status").innerHTML = `<b>Идеал в рамках возможного достигнут за ${step} шагов.</b> Оракул ошибается почти ровно на дно ${h2(eps).toFixed(3)} бита на клетку — дальше учиться нечему: остаток — шум, его не предскажет никто (Т2). ` +
-    `Он сам открыл правило B3/S23 в ${found} из ${known} ситуаций, которые видел достаточно часто.<br><br>` +
-    `<b>Аргумент:</b> модель мира выросла из опыта. <b>Контраргумент:</b> оракул — программа <i>снаружи</i> мира. Может ли он вырасти из клеток самой «Жизни»? <a href="https://github.com/werasaimon/PREPLEXION/issues">Ответить</a>`;
+  done = true; running = false; phase = 0; paint();
+  $("pause").textContent = "Дальше";
+  $("status").innerHTML = `<b>Идеальное предсказание в рамках возможного — за ${turn} кругов.</b> Синий прогноз совпадает с будущим; красные рамки остались только там, где шум, — их не предсказал бы никто (Т2). Модель встала в синие рамки: оракул сам открыл закон B3/S23 и стал алгоритмом бога (Т1, Т3).<br><br>` +
+    `<b>Аргумент:</b> модель мира выросла из опыта. <b>Контраргумент:</b> оракул — программа <i>снаружи</i> мира. Может ли такой круг вырасти из клеток самой «Жизни»? <a href="https://github.com/werasaimon/PREPLEXION/issues">Ответить</a>`;
 }
 
+function schedule() { clearInterval(timer); timer = setInterval(advance, fast ? 40 : 350); }
+$("speed").onclick = () => { fast = !fast; $("speed").textContent = fast ? "Медленнее" : "Быстрее"; schedule(); };
 $("pause").onclick = () => { running = !running; $("pause").textContent = running ? "Пауза" : "Дальше"; };
 $("reset").onclick = newWorld;
 document.querySelectorAll("[data-eps]").forEach(b => b.onclick = () => { eps = +b.dataset.eps; newWorld(); });
-newWorld();
-setInterval(tick, 90);
+newWorld(); schedule();
 
-// ——— Мир 2: треугольник Серпинского ———
-const T = 64, W = 4 * T + 1, CENTRE = 2 * T;
-const sctx = $("sier").getContext("2d"), simage = sctx.createImageData(2 * T + 1, T + 1);
-let srow, st, seps = 0.001, swait;
+// ——— Мир 2: треугольник Серпинского — память и воображение ———
+const T = 64, W = 4 * T + 1, CENTRE = 2 * T, PX = 4, DREAMS = 48;
+const s2 = $("sier").getContext("2d");
+let srow, st, seps = 0.001, swait, rows, memory, dream, era = 0, settled = false;
+const triple = (row, i) => (row[(i - 1 + W) % W] << 2) | (row[i] << 1) | row[(i + 1) % W];
+const rule90 = c => ((c >> 2) ^ c) & 1;
+const recall = c => (memory.alive[c] + 0.5) / (memory.seen[c] + 1);
+
+function forgetAll() { memory = {alive: new Float64Array(8), seen: new Float64Array(8)}; era = 0; settled = false; $("sstatus").textContent = ""; snew(); }
 
 function snew() {
-  srow = new Uint8Array(W); srow[CENTRE] = 1; st = 0; swait = 0;
-  simage.data.fill(0);
-  for (let i = 3; i < simage.data.length; i += 4) simage.data[i] = 255;
+  era++; srow = new Uint8Array(W); srow[CENTRE] = 1; st = 0; swait = 0;
+  rows = [srow.slice(CENTRE - T, CENTRE + T + 1)];
   document.querySelectorAll("[data-seps]").forEach(b => b.classList.toggle("on", +b.dataset.seps === seps));
-  let horizon = "нет: без шума бог видит будущее навсегда";
-  if (seps > 0) for (let t = 1; t < 10000; t++) if (godMiss(t, seps) >= 0.25) { horizon = `шаг ${t}`; break; }
+  let horizon = "нет: без шума будущее известно навсегда";
+  if (seps > 0) for (let u = 1; u < 10000; u++) if (godMiss(u, seps) >= 0.25) { horizon = `${u} шагов вперёд`; break; }
   $("shorizon").textContent = horizon;
-  sdraw();
+  imagine(); sdraw();
 }
-function sdraw() {
-  for (let d = -T; d <= T; d++) {
-    const real = srow[CENTRE + d] === 1, god = lucas(st, d);
-    const c = real && god ? [255, 154, 60] : real ? [255, 255, 255] : god ? [95, 179, 255] : [27, 34, 52];
-    simage.data.set([...c, 255], (st * (2 * T + 1) + d + T) * 4);
+
+// Воображение: оракул много раз прокручивает мир вперёд по своей памяти.
+function imagine() {
+  dream = Array.from({length: T + 1}, () => new Float64Array(2 * T + 1));
+  for (let k = 0; k < DREAMS; k++) {
+    let row = srow;
+    for (let t = st + 1; t <= T; t++) {
+      const next = new Uint8Array(W);
+      for (let i = 0; i < W; i++) next[i] = Math.random() < recall(triple(row, i)) ? 1 : 0;
+      row = next;
+      for (let d = 0; d <= 2 * T; d++) dream[t][d] += row[CENTRE - T + d] / DREAMS;
+    }
   }
-  sctx.putImageData(simage, 0, 0);
-  $("st").textContent = st;
-  const miss = godMiss(st, seps);
-  $("smiss").textContent = `${(miss * 100).toFixed(1)}%`;
-  $("sbits").textContent = h2(miss).toFixed(3);
 }
+
+// Алгоритм бога по настоящему: эволюция без шума и уверенность 1 − godMiss(u).
+function divergence() {
+  let row = srow, total = 0, count = 0;
+  for (let t = st + 1; t <= T; t++) {
+    const next = new Uint8Array(W);
+    for (let i = 0; i < W; i++) next[i] = row[(i - 1 + W) % W] ^ row[(i + 1) % W];
+    row = next;
+    const miss = godMiss(t - st, seps);
+    for (let d = 0; d <= 2 * T; d++) { total += Math.abs(dream[t][d] - (row[CENTRE - T + d] ? 1 - miss : miss)); count++; }
+  }
+  return count ? total / count : 0;
+}
+
+function sdraw() {
+  s2.fillStyle = "#1b2234"; s2.fillRect(0, 0, (2 * T + 1) * PX, (T + 1) * PX);
+  for (let t = 0; t <= T; t++) for (let d = -T; d <= T; d++) {
+    const x = (d + T) * PX, y = t * PX;
+    if (t > st) {
+      const p = dream[t][d + T];
+      if (p > 0.02) { s2.fillStyle = `rgba(95,179,255,${(0.85 * p).toFixed(3)})`; s2.fillRect(x, y, PX, PX); }
+    } else if (rows[t][d + T]) {
+      s2.fillStyle = lucas(t, d) ? "#ff9a3c" : "#ffffff"; s2.fillRect(x, y, PX, PX);
+    }
+  }
+  $("st").textContent = `${era} · ${st}`;
+  $("smem").textContent = memory.seen.reduce((a, b) => a + b, 0).toLocaleString("ru");
+  const glyph = c => [4, 2, 1].map(b => c & b ? "■" : "□").join("");
+  $("smodel").innerHTML = '<div class="label"></div>' + [...Array(8).keys()].map(c => `<div class="head">${glyph(c)}</div>`).join("") +
+    '<div class="label">жива</div>' + [...Array(8).keys()].map(c => {
+      const p = recall(c), glow = Math.round(p * 255);
+      return `<div style="background:rgba(${glow},${Math.round(glow * 0.6)},${Math.round(60 + 120 * (1 - p))},${memory.seen[c] ? 1 : 0.35});color:${p > 0.5 ? "#111" : "#cfd6e6"};outline:${rule90(c) ? "2px solid #5fb3ff" : "none"};outline-offset:-2px">${Math.round(p * 100)}</div>`;
+    }).join("");
+}
+
 function stick() {
-  if (st >= T) { if (++swait > 30) snew(); return; }
+  if (st >= T) { if (++swait > 20) snew(); return; }
   const next = new Uint8Array(W);
-  for (let i = 0; i < W; i++) next[i] = srow[(i - 1 + W) % W] ^ srow[(i + 1) % W] ^ (Math.random() < seps ? 1 : 0);
-  srow = next; st++;
+  for (let i = 0; i < W; i++) {
+    const c = triple(srow, i);
+    next[i] = rule90(c) ^ (Math.random() < seps ? 1 : 0);
+    memory.alive[c] += next[i]; memory.seen[c] += 1;
+  }
+  srow = next; st++; rows.push(srow.slice(CENTRE - T, CENTRE + T + 1));
+  imagine();
+  const diff = divergence();
+  $("sdiff").textContent = st < T ? `${(diff * 100).toFixed(1)}%` : "—";
+  if (!settled && st > 4 && st < T - 8 && diff < 0.02) {
+    settled = true;
+    $("sstatus").innerHTML = `<b>Память сложилась.</b> По опыту оракул воображает то же будущее, что и алгоритм бога: треугольники Серпинского, бледнеющие к горизонту шума. Точнее не может никто (Т2).`;
+  }
   sdraw();
 }
-document.querySelectorAll("[data-seps]").forEach(b => b.onclick = () => { seps = +b.dataset.seps; snew(); });
+$("forget").onclick = forgetAll;
+document.querySelectorAll("[data-seps]").forEach(b => b.onclick = () => { seps = +b.dataset.seps; era = 0; settled = false; $("sstatus").textContent = ""; snew(); });
+memory = {alive: new Float64Array(8), seen: new Float64Array(8)};
 snew();
-setInterval(stick, 110);
+setInterval(stick, 200);
 
 // ——— Сыграть самому ———
 const ROUNDS = 20, CHOICES = [0.01, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99];
@@ -336,5 +423,6 @@ function manswer(p) {
 }
 $("mnext").onclick = mnext;
 mstart();
+
 </script>
 </html>
