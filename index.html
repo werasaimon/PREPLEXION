@@ -41,6 +41,12 @@ td:last-child{text-align:right}
 .cell.centre{outline:3px solid var(--blue);outline-offset:2px}
 .choices{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .choices button{padding:12px 0}
+.meter{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--red),#3a4466 50%,var(--blue));position:relative;margin:8px 0 4px}
+.meter b{position:absolute;top:-5px;width:4px;height:24px;background:#fff;border-radius:2px;transition:left .3s}
+.claim{border-top:1px solid var(--line);padding:12px 0}
+.claim .tag{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim);margin-right:6px}
+.weights{display:flex;gap:4px;margin-top:8px}
+.weights button{flex:1;padding:6px 0;font-size:13px}
 .wide{width:100%;margin-top:12px;background:#24407a}
 .center{text-align:center}
 a{color:var(--blue)}
@@ -105,6 +111,15 @@ summary{cursor:pointer;font-weight:600}
     <div class="model" id="smodel" style="grid-template-columns:auto repeat(8,1fr)"></div>
     <div class="note">Память оракула: шанс жизни снизу для каждой тройки клеток сверху (■ — живая). <b>Синяя рамка — закон мира</b>: клетка жива, если жив ровно один из двух крайних соседей. Алгоритм бога знает его заранее и видит будущее по формуле Люка; его ошибка (1 − (1 − 2ε)<sup>m</sup>)/2 растёт с дальностью прогноза — это горизонт.</div>
     <div class="status" id="sstatus"></div>
+  </section>
+
+  <section class="card">
+    <h2>Суд над вопросом: аргументы, контраргументы и достоверность</h2>
+    <p><b>Вопрос:</b> может ли в простом мире с шумом из одного конечного семени <i>само</i>, по опыту, вырасти существо, которое предсказывает будущее почти как алгоритм бога?</p>
+    <p class="note">Ответа не знает никто. Здесь вы — судья. У каждого довода есть статус: <b>доказано</b>, <b>измерено здесь</b> или <b>открыто</b>. Вес довода — насколько он сдвигает вашу уверенность: ±1 удваивает шансы «да» или «нет». Начальные веса — наша оценка, а не теорема; меняйте их.</p>
+    <div class="meter"><b id="needle"></b></div>
+    <div style="display:flex;justify-content:space-between" class="note"><span>нет</span><span id="credence"></span><span>да</span></div>
+    <div id="claims"></div>
   </section>
 
   <section class="card">
@@ -228,11 +243,11 @@ function chart(id, data, ceiling) {
 // ——— Мир 1: круг «вижу → предсказываю → сверяю → исправляю» ———
 const N = 32, CELL = 12, RHO = 0.38, TOLERANCE = 0.002, PHASES = 4;
 const g = $("world").getContext("2d");
-let accuracy = [], grid, learner, eps = 0.01, turn, phase, pending, excess, running, done, fast = false, timer;
+let accuracy = [], visited, grid, learner, eps = 0, turn, phase, pending, excess, running, done, fast = false, burst = false, timer;
 
 function newWorld() {
   grid = Uint8Array.from({length: N * N}, () => Math.random() < RHO ? 1 : 0);
-  learner = createLearner(); accuracy = []; turn = 0; phase = 0; pending = null; excess = 1; running = true; done = false;
+  learner = createLearner(); accuracy = []; visited = new Map(); turn = 0; phase = 0; pending = null; excess = 1; running = true; done = false;
   $("pause").textContent = "Пауза"; $("status").textContent = "Оракул ещё ничего не знает: его прогноз — ровный туман.";
   $("floor").textContent = `${h2(eps).toFixed(3)} бита`;
   for (const id of ["wrong", "noise", "oracle"]) $(id).textContent = "—";
@@ -270,6 +285,7 @@ function model() {
 
 function advance() {
   if (!running) return;
+  if (done && !burst) { burst = true; for (let k = 0; k < 4 && running; k++) cycleOnce(); burst = false; return paint(); }
   if (phase === 0) {
     // предсказываю: мир уже сделал шаг, но оракул его не видит; он рисует прогноз по своей модели
     const {next, context, flips} = lifeStep(grid, N, eps, Math.random);
@@ -294,14 +310,32 @@ function advance() {
   } else {
     grid = pending.next; turn++; phase = 0;
     $("step").textContent = turn;
+    if (frozen()) return;
     if (turn === 3) $("status").textContent = "Туман собирается: оракул начинает понимать закон мира.";
     if (!done && turn >= 30 && excess < TOLERANCE) return finish();
   }
   paint();
 }
 
+// После обучения круг крутится быстро: один вызов — один полный круг.
+function cycleOnce() { do advance(); while (phase !== 0 && running); }
+
+// Мир пришёл к форме, если состояние повторилось: дальше он ходит по кругу вечно.
+function frozen() {
+  if (eps > 0) return false;
+  const key = grid.join(""), seen = visited.get(key);
+  if (seen === undefined) { visited.set(key, turn); return false; }
+  running = false; phase = 0; paint();
+  $("pause").textContent = "Дальше";
+  const period = turn - seen, alive = grid.reduce((a, b) => a + b, 0);
+  $("status").innerHTML = `<b>Мир пришёл к форме на круге ${turn}.</b> Хаос выгорел: остались ${alive} живых клеток — застывшие блоки и мигалки. Мир повторяет себя по кругу длиной ${period} ${period === 1 ? "(стоит на месте)" : "шага"}. Будущее известно навсегда, оракул угадывает 100% клеток — это и есть идеальное предсказание.<br><br>Включите шум 1% или 5%: тогда мир не застынет никогда — шум как температура не даёт порядку замёрзнуть. Форма останется только в памяти оракула (таблица выше), а ошибка упрётся в дно (Т2).`;
+  return true;
+}
+
 function finish() {
-  done = true; running = false; phase = 0; paint();
+  done = true; phase = 0; paint();
+  if (eps === 0) { $("status").innerHTML = `<b>Оракул выучил закон мира за ${turn} кругов.</b> Теперь он предсказывает почти без ошибок. Смотрим дальше, во что превратится сам мир…`; return; }
+  running = false;
   $("pause").textContent = "Дальше";
   $("status").innerHTML = `<b>Идеальное предсказание в рамках возможного — за ${turn} кругов.</b> Синий прогноз совпадает с будущим; красные рамки остались только там, где шум, — их не предсказал бы никто (Т2). Модель встала в синие рамки: оракул сам открыл закон B3/S23 и стал алгоритмом бога (Т1, Т3).<br><br>` +
     `<b>Аргумент:</b> модель мира выросла из опыта. <b>Контраргумент:</b> оракул — программа <i>снаружи</i> мира. Может ли такой круг вырасти из клеток самой «Жизни»? <a href="https://github.com/werasaimon/PREPLEXION/issues">Ответить</a>`;
@@ -406,6 +440,76 @@ document.querySelectorAll("[data-seps]").forEach(b => b.onclick = () => { seps =
 memory = {alive: new Float64Array(8), seen: new Float64Array(8)};
 snew();
 setInterval(stick, 200);
+
+
+// ——— Суд над вопросом ———
+function lifeNext(g, n) {
+  const out = new Uint8Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let k = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) k += g[((y + dy + n) % n) * n + (x + dx + n) % n];
+    out[y * n + x] = aliveNext(g[y * n + x], k);
+  }
+  return out;
+}
+// Сколько шагов глайдер живёт в шуме: пока совпадает с бесшумным двойником (одиночная искра гаснет сама).
+function gliderLife(noise, n = 16, limit = 2000) {
+  let clean = new Uint8Array(n * n);
+  for (const [x, y] of [[1, 0], [2, 1], [0, 2], [1, 2], [2, 2]]) clean[(y + 5) * n + x + 5] = 1;
+  let noisy = clean.slice(), lastEqual = 0;
+  for (let t = 1; t <= limit; t++) {
+    clean = lifeNext(clean, n); noisy = lifeNext(noisy, n);
+    for (let i = 0; i < n * n; i++) if (Math.random() < noise) noisy[i] ^= 1;
+    if (clean.every((v, i) => v === noisy[i])) lastEqual = t; else if (t - lastEqual > 4) return lastEqual + 1;
+  }
+  return limit;
+}
+// Правило Тоома: клетка берёт большинство из себя, северного и восточного соседа. Помнит ли поле свой бит в шуме?
+function toomKeeps(bit, noise, n = 48, steps = 400) {
+  let g = new Uint8Array(n * n).fill(bit);
+  for (let t = 0; t < steps; t++) {
+    const next = new Uint8Array(n * n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
+      next[y * n + x] = (g[y * n + x] + g[((y - 1 + n) % n) * n + x] + g[y * n + (x + 1) % n] >= 2 ? 1 : 0) ^ (Math.random() < noise ? 1 : 0);
+    g = next;
+  }
+  const density = g.reduce((a, b) => a + b, 0) / (n * n);
+  return bit ? density : 1 - density;
+}
+const wilson = (k, n) => { const p = k / n, z = 1.96, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [c - h, c + h]; };
+
+const CLAIMS = [
+  {tag: "доказано", side: "за", weight: 1, text: "<b>Цель существует и достижима опытом</b> (Т1–Т3). Идеальный оракул есть, и учащийся оракул доходит до него. Миры 1 и 2 выше это показывают. Но этот оракул — программа <i>снаружи</i> мира."},
+  {tag: "литература", side: "за", weight: 2, text: "<b>«Жизнь» универсальна.</b> В ней можно собрать любой компьютер из клеток (Berlekamp, Conway, Guy 1982; Rendell 2000), значит и учащегося оракула. Без шума ответ, видимо, «да»."},
+  {tag: "измерено здесь", side: "против", weight: -2, text: "<b>Машины «Жизни» хрупки.</b> Глайдер — простейшая движущаяся машина. Сколько он проживёт при шуме 0,1%?", run: () => {
+    const lives = Array.from({length: 200}, () => gliderLife(0.001)).sort((a, b) => a - b), k = lives.filter(v => v >= 100).length, [lo, hi] = wilson(k, 200);
+    return `200 опытов: половина глайдеров сломана уже к <b>шагу ${lives[100]}</b>; 100 шагов прожили ${k} из 200 (${(100 * k / 200).toFixed(0)}%, 95% интервал ${(100 * lo).toFixed(0)}–${(100 * hi).toFixed(0)}%). Машина из S клеток без починки живёт около 1/(S·ε) шагов: при шуме 0,1% оракул из миллиона клеток не проживёт и шага.`; }},
+  {tag: "доказано + измерено", side: "за", weight: 1, text: "<b>Память в шуме возможна.</b> Тоом (1980) доказал: в правиле «большинство из себя, севера и востока» поле помнит свой бит вечно, если шум мал. Но это не «Жизнь».", run: () => {
+    const rows = [0.02, 0.05, 0.08, 0.12].map(e => `шум ${Math.round(e * 100)}%: помнит 1 на ${(100 * toomKeeps(1, e)).toFixed(0)}%, помнит 0 на ${(100 * toomKeeps(0, e)).toFixed(0)}%`);
+    return rows.join("<br>") + "<br>Слабый шум бит переживает, сильный стирает: у надёжности есть порог.";}},
+  {tag: "литература", side: "за", weight: 1, text: "<b>Надёжное вычисление в шуме возможно.</b> Гач (2001) построил одномерное правило, которое вычисляет что угодно при любом малом шуме: модели внутри моделей, иерархия, похожая на фрактал. Но правило огромно и специально придумано; подходит ли оно к конечному семени, мы не проверили."},
+  {tag: "открыто", side: "против", weight: -2, text: "<b>В самой «Жизни» такой машины не знает никто.</b> Не найдено ни одной конструкции, которая чинила бы себя при постоянном шуме. Возможно, «Жизнь» для этого слишком хрупка, и нужны другие правила мира."},
+  {tag: "доказано", side: "не влияет", weight: 0, text: "<b>Диагональ:</b> нет оракула, лучшего во всех мирах сразу (Legg 2006). Но наш мир один и закон его фиксирован, поэтому довод вопрос не решает."},
+];
+const LEVELS = [-2, -1, 0, 1, 2], LEVEL_NAMES = ["−2", "−1", "0", "+1", "+2"];
+function court() {
+  const odds = CLAIMS.reduce((a, c) => a + c.weight, 0), p = 1 / (1 + 2 ** -odds);
+  $("needle").style.left = `calc(${(100 * p).toFixed(1)}% - 2px)`;
+  $("credence").innerHTML = `<b>ваша уверенность в «да»: ${(100 * p).toFixed(0)}%</b>`;
+}
+$("claims").innerHTML = CLAIMS.map((c, i) => `<div class="claim"><span class="tag">${c.tag}</span><span class="tag">${c.side}</span><div style="margin-top:6px">${c.text}</div>` +
+  (c.run ? `<button data-run="${i}" style="margin-top:8px">Провести опыт</button><div class="note" id="out${i}" style="margin-top:6px"></div>` : "") +
+  `<div class="weights">${LEVELS.map((w, k) => `<button data-claim="${i}" data-w="${w}" class="${w === c.weight ? "on" : ""}">${LEVEL_NAMES[k]}</button>`).join("")}</div></div>`).join("");
+document.querySelectorAll("[data-claim]").forEach(b => b.onclick = () => {
+  CLAIMS[+b.dataset.claim].weight = +b.dataset.w;
+  document.querySelectorAll(`[data-claim="${b.dataset.claim}"]`).forEach(o => o.classList.toggle("on", o === b));
+  court();
+});
+document.querySelectorAll("[data-run]").forEach(b => b.onclick = () => {
+  b.disabled = true; b.textContent = "Считаю…";
+  setTimeout(() => { $(`out${b.dataset.run}`).innerHTML = CLAIMS[+b.dataset.run].run(); b.textContent = "Повторить опыт"; b.disabled = false; }, 30);
+});
+court();
 
 // ——— Сыграть самому ———
 const ROUNDS = 20, CHOICES = [0.01, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99];
