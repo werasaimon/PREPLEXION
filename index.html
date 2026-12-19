@@ -82,6 +82,8 @@ summary{cursor:pointer;font-weight:600}
     </table>
     <canvas id="acc" width="520" height="130" style="margin-top:12px"></canvas>
     <div class="note"><b>Учится или тупеет?</b> <span class="uni">Фиолетовая линия</span> — доля клеток, которые оракул угадал на каждом круге. <span class="god">Синий пунктир</span> — потолок 1 − ε: выше не прыгнет даже алгоритм бога. Линия поднимается к потолку и держится там.</div>
+    <canvas id="brain" width="520" height="250" style="margin-top:14px;background:transparent"></canvas>
+    <div class="note"><b>Мозг оракула</b> (метафора). Каждый нейрон — один контекст: левое полушарие — пустая клетка, правое — живая; число — живые соседи. Яркость — насколько нейрон ждёт жизнь, плотность — сколько опыта он накопил. Линия от глаза — сигнал этого круга. Если прогноз не сбылся, нейрон вспыхивает красным: удивление — это и есть сигнал учиться. Синее кольцо — закон мира.</div>
     <div class="model" id="model"></div>
     <div class="note">Модель мира, которую оракул собрал из опыта: шанс в процентах, что клетка будет жива, при 0–8 живых соседях. <b>Синяя рамка — правильный ответ</b> (так знает алгоритм бога). Когда яркие клетки встали в рамки, оракул выучил закон мира.</div>
     <div class="status" id="status"></div>
@@ -271,6 +273,36 @@ function paint() {
   }
   if (pending && phase > 0) { const e = pending.eye; g.strokeStyle = "#ffd84d"; g.lineWidth = 3; g.strokeRect((e % N) * CELL - 3, Math.floor(e / N) * CELL - 3, CELL + 6, CELL + 6); }
   document.querySelectorAll("#cycle span").forEach((s, k) => s.classList.toggle("on", k === phase));
+  brain();
+}
+
+// Мозг оракула: 18 нейронов-контекстов в двух полушариях, глаз внизу.
+const b2 = $("brain").getContext("2d"), HEMI = [[140, 112], [380, 112]], EYE_AT = [260, 226];
+const neuronAt = c => { const [cx, cy] = HEMI[Math.floor(c / 9)], k = c % 9; return [cx + (k % 3 - 1) * 58, cy + (Math.floor(k / 3) - 1) * 52]; };
+function brain() {
+  b2.clearRect(0, 0, 520, 250);
+  b2.strokeStyle = "#3a4466"; b2.lineWidth = 2;
+  for (const [cx, cy] of HEMI) { b2.beginPath(); b2.ellipse(cx, cy, 112, 96, 0, 0, 7); b2.stroke(); }
+  b2.font = "12px system-ui"; b2.fillStyle = "#8a93a8"; b2.textAlign = "center";
+  b2.fillText("пустая клетка", HEMI[0][0], 12); b2.fillText("живая клетка", HEMI[1][0], 12);
+  const active = pending && phase > 0 ? pending.context[pending.eye] : -1;
+  const wrong = active >= 0 && phase >= 2 && (pending.forecast[pending.eye] > 0.5) !== (pending.next[pending.eye] === 1);
+  if (active >= 0) {
+    const [x, y] = neuronAt(active);
+    b2.strokeStyle = wrong ? "#ff4d5e" : "#ffd84d"; b2.lineWidth = phase >= 2 ? 3 : 1.5; b2.setLineDash(phase === 1 ? [4, 4] : []);
+    b2.beginPath(); b2.moveTo(...EYE_AT); b2.quadraticCurveTo(260, 150, x, y); b2.stroke(); b2.setLineDash([]);
+  }
+  for (let c = 0; c < 18; c++) {
+    const [x, y] = neuronAt(c), p = predict(learner, c), seen = learner.seen[c], body = 0.25 + 0.75 * seen / (seen + 3);
+    b2.fillStyle = `rgba(${Math.round(60 + 195 * p)},${Math.round(70 + 84 * p)},${Math.round(140 - 80 * p)},${body.toFixed(2)})`;
+    b2.beginPath(); b2.arc(x, y, 17, 0, 7); b2.fill();
+    if (p > 0.5) { b2.shadowColor = "#ff9a3c"; b2.shadowBlur = 18 * p; b2.fill(); b2.shadowBlur = 0; }
+    if (aliveNext(Math.floor(c / 9), c % 9)) { b2.strokeStyle = "#5fb3ff"; b2.lineWidth = 2; b2.beginPath(); b2.arc(x, y, 21, 0, 7); b2.stroke(); }
+    if (c === active) { b2.strokeStyle = wrong ? "#ff4d5e" : "#ffd84d"; b2.lineWidth = 3; b2.beginPath(); b2.arc(x, y, 25, 0, 7); b2.stroke(); }
+    b2.fillStyle = p > 0.5 ? "#111" : "#e8ecf5"; b2.fillText(c % 9, x, y + 4);
+  }
+  b2.fillStyle = "#ffd84d"; b2.beginPath(); b2.ellipse(...EYE_AT, 22, 12, 0, 0, 7); b2.fill();
+  b2.fillStyle = "#07090f"; b2.beginPath(); b2.arc(...EYE_AT, 6, 0, 7); b2.fill();
 }
 
 function model() {
