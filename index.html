@@ -51,7 +51,7 @@ a{color:var(--blue)}
     <table>
       <tr><td>Ход</td><td id="round">1 из 20</td></tr>
       <tr><td class="you">Вы, бит на ход</td><td id="you">—</td></tr>
-      <tr><td class="uni">Универсальный оракул: учится, как вы</td><td id="uni">—</td></tr>
+      <tr><td class="uni">Учащийся оракул: не знает мира, как вы</td><td id="uni">—</td></tr>
       <tr><td class="god">Алгоритм бога: знает мир</td><td id="god">—</td></tr>
     </table>
     <p class="note">Ошибка в битах — насколько вас удивил исход: −log₂ вероятности, которую вы ему дали. Меньше — лучше. За уверенный промах штраф большой, поэтому честная вероятность выгоднее.</p>
@@ -59,16 +59,16 @@ a{color:var(--blue)}
 
   <section class="card end" id="end" hidden></section>
 
-  <p class="note">Игра следует определениям и теоремам 1–4 из <a href="HYPOTHESIS.md">гипотезы</a>. Ответить на главный вопрос — в <a href="https://github.com/werasaimon/PREPLEXION/issues">обсуждении на GitHub</a>.</p>
+  <p class="note">Игра следует аксиомам и теоремам Т1–Т3 из <a href="https://github.com/werasaimon/PREPLEXION/blob/main/HYPOTHESIS.md">гипотезы</a>. Ответить на главный вопрос — в <a href="https://github.com/werasaimon/PREPLEXION/issues">обсуждении на GitHub</a>.</p>
 </main>
 <script>
-// MATH-BEGIN — всё, что считает игра, следует определениям 1–4 из HYPOTHESIS.md.
+// MATH-BEGIN — всё, что считает игра, следует аксиомам А1–А3 и теоремам Т1–Т3 из HYPOTHESIS.md.
 const WORLDS = [];
 for (const rho of [0.2, 0.38, 0.6]) for (const eps of [0, 0.01, 0.05]) WORLDS.push({rho, eps});
 const binom = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
 const aliveNext = (centre, neighbours) => neighbours === 3 || (centre === 1 && neighbours === 2);
 
-// Теорема 1: идеальный оракул — условная вероятность при показаниях датчика.
+// Т1: алгоритм бога — условная вероятность при показаниях датчика.
 function ideal(centre, seen, world, hidden = 4) {
   let p = 0;
   for (let k = 0; k <= hidden; k++) {
@@ -78,7 +78,7 @@ function ideal(centre, seen, world, hidden = 4) {
   return p;
 }
 
-// Дно ошибки H(Y | датчик) в битах — не ниже h2(eps) по теореме 2.
+// Дно ошибки H(Y | датчик) в битах — не ниже h2(eps) по Т2.
 const h2 = p => p <= 0 || p >= 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
 function floor(world) {
   let total = 0;
@@ -89,7 +89,7 @@ function floor(world) {
   return total;
 }
 
-// Теорема 4: универсальный оракул взвешивает миры по тому, как они объясняли прошлые исходы.
+// Т3: универсальный оракул взвешивает миры по тому, как они объясняли прошлые исходы.
 function mixture(weights, centre, seen) {
   const sum = weights.reduce((a, b) => a + b, 0);
   return WORLDS.reduce((p, w, i) => p + weights[i] * ideal(centre, seen, w), 0) / sum;
@@ -165,9 +165,11 @@ function finish() {
   const avg = k => (totals[k] / ROUNDS).toFixed(3);
   $("end").hidden = false;
   $("end").innerHTML = `<h2>Мир раскрыт</h2>
-    <p>Плотность жизни ${world.rho}, шум ${world.eps}. Дно ошибки этого мира — <b>${f.toFixed(3)} бита на ход</b>: так в среднем ошибается даже алгоритм бога. Ниже в среднем не опустится никто (теоремы 1 и 2).</p>
-    <p>Вы — <span class="you">${avg("you")}</span>, универсальный оракул — <span class="uni">${avg("uni")}</span>, бог — <span class="god">${avg("god")}</span>. За 20 ходов случай мог помочь любому из вас, но на длинной дистанции бог побеждает всех, а универсальный оракул догоняет его (теорема 4).</p>
-    <p><b>Вопрос миру.</b> Здесь все три оракула — программы снаружи мира. Может ли такой оракул быть сделан из клеток самой «Игры жизни» и вырасти из одного маленького семени? <a href="https://github.com/werasaimon/PREPLEXION/issues">Ответить</a></p>
+    <p>Плотность жизни ${world.rho}, шум ${world.eps}. Дно ошибки этого мира — <b>${f.toFixed(3)} бита на ход</b>: так в среднем ошибается даже алгоритм бога. Ниже в среднем не опустится никто (Т1, Т2).</p>
+    <p>Вы — <span class="you">${avg("you")}</span>, учащийся оракул — <span class="uni">${avg("uni")}</span>, бог — <span class="god">${avg("god")}</span>. За 20 ходов случай мог помочь любому, но на длинной дистанции бог побеждает всех, а учащийся оракул его догоняет (Т3).</p>
+    <p><b>Аргумент.</b> Алгоритм бога существует, даже он ошибается, и ему можно научиться по опыту.</p>
+    <p><b>Контраргумент.</b> Все трое играли <i>снаружи</i> мира. Вырастет ли такой оракул из клеток самой «Игры жизни», из одного маленького семени, — неизвестно.</p>
+    <p><a href="https://github.com/werasaimon/PREPLEXION/issues">Ответить на вопрос</a></p>
     <button class="wide" id="again">Сыграть ещё</button>`;
   $("again").onclick = start;
 }
