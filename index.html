@@ -4,177 +4,268 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PREPLEXION · Оракул</title>
 <style>
-:root{--bg:#07090f;--panel:#111624;--ink:#e8ecf5;--dim:#8a93a8;--alive:#ff9a3c;--dead:#1b2234;--fog:#2a3350;--blue:#5fb3ff;--line:#26304a}
+:root{--bg:#07090f;--panel:#111624;--ink:#e8ecf5;--dim:#8a93a8;--alive:#ff9a3c;--dead:#1b2234;--fog:#2a3350;--blue:#5fb3ff;--violet:#b48cff;--line:#26304a}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at top,#121a33 0,var(--bg) 60%);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
 main{width:min(94%,560px);margin:auto;padding:28px 0 40px}
 h1{font-size:26px;margin:0 0 4px;letter-spacing:.04em}
+h2{font-size:19px;margin:0 0 8px}
 .sub{color:var(--dim);margin:0 0 20px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
-.rule{color:var(--dim);font-size:14px}
-.grid{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin:14px 0 8px}
-.cell{width:64px;height:64px;border-radius:10px;background:var(--dead);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--dim);transition:background .3s}
-.cell.alive{background:var(--alive);box-shadow:0 0 18px #ff9a3c55}
-.cell.fog{background:repeating-linear-gradient(45deg,var(--fog) 0 6px,#232b45 6px 12px)}
-.cell.centre{outline:3px solid var(--blue);outline-offset:2px}
-.legend{text-align:center;color:var(--dim);font-size:13px}
-.ask{text-align:center;margin:16px 0 10px;font-weight:600}
-.choices{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-button{font:inherit;color:var(--ink);background:#1c2440;border:1px solid var(--line);border-radius:10px;padding:12px 0;cursor:pointer}
+.note{color:var(--dim);font-size:14px}
+canvas{display:block;width:100%;image-rendering:pixelated;border-radius:10px}
+#world{aspect-ratio:1;background:var(--dead)}
+#trace{height:90px;margin-top:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+button{font:inherit;color:var(--ink);background:#1c2440;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 button:hover{border-color:var(--blue)}
+button.on{background:#24407a;border-color:var(--blue)}
 button:disabled{opacity:.4;cursor:default}
-.wide{width:100%;margin-top:12px;background:#24407a}
-.result{min-height:48px;text-align:center;margin-top:12px}
+.model{display:grid;grid-template-columns:auto repeat(9,1fr);gap:3px;font-size:12px;margin-top:12px;font-variant-numeric:tabular-nums}
+.model div{text-align:center;padding:5px 0;border-radius:5px}
+.model .head{color:var(--dim)}
+.model .label{text-align:left;padding-right:6px;color:var(--dim)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td{padding:6px 4px;border-bottom:1px solid var(--line)}
 td:last-child{text-align:right}
-.you{color:var(--alive)}.god{color:var(--blue)}.uni{color:#b48cff}
-.note{color:var(--dim);font-size:14px}
+.you{color:var(--alive)}.god{color:var(--blue)}.uni{color:var(--violet)}
+.status{margin-top:12px;min-height:24px}
+.grid{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin:14px 0 8px}
+.cell{width:64px;height:64px;border-radius:10px;background:var(--dead);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--dim)}
+.cell.alive{background:var(--alive);box-shadow:0 0 18px #ff9a3c55}
+.cell.fog{background:repeating-linear-gradient(45deg,var(--fog) 0 6px,#232b45 6px 12px)}
+.cell.centre{outline:3px solid var(--blue);outline-offset:2px}
+.choices{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.choices button{padding:12px 0}
+.wide{width:100%;margin-top:12px;background:#24407a}
+.center{text-align:center}
 a{color:var(--blue)}
-.end h2{margin-top:0}
+summary{cursor:pointer;font-weight:600}
 </style>
 <main>
   <h1>PREPLEXION</h1>
-  <p class="sub">Сыграйте роль оракула. Сможете ли вы предсказать будущее лучше «алгоритма бога»?</p>
+  <p class="sub">Мир «Игры жизни» живёт сам. Оракулу не сказали правило: он предсказывает каждую клетку и учится на опыте, пока его ошибка не упрётся в дно — в то, что предсказать нельзя никому.</p>
 
   <section class="card">
-    <div class="rule">Правило мира B3/S23: клетка рождается при ровно 3 живых соседях и выживает при 2 или 3. После шага каждая клетка может перевернуться из‑за шума. Насколько живо поле и насколько силён шум, вам не сказано: это нужно понять по опыту.</div>
-    <div class="grid" id="grid"></div>
-    <div class="legend">Синяя рамка — клетка-вопрос. Штриховка — соседи, которых датчик не видит.</div>
-    <div class="ask" id="ask">Будет ли центральная клетка жива на следующем шаге?</div>
-    <div class="choices" id="choices"></div>
-    <div class="result" id="result"></div>
-    <button class="wide" id="next" hidden>Следующий ход</button>
-  </section>
-
-  <section class="card">
+    <canvas id="world" width="48" height="48"></canvas>
+    <div class="row">
+      <span class="note" style="align-self:center">Шум:</span>
+      <button data-eps="0">0</button><button data-eps="0.01">1%</button><button data-eps="0.05">5%</button>
+      <button id="pause">Пауза</button><button id="reset">Новый мир</button>
+    </div>
     <table>
-      <tr><td>Ход</td><td id="round">1 из 20</td></tr>
-      <tr><td class="you">Вы, бит на ход</td><td id="you">—</td></tr>
-      <tr><td class="uni">Учащийся оракул: не знает мира, как вы</td><td id="uni">—</td></tr>
-      <tr><td class="god">Алгоритм бога: знает мир</td><td id="god">—</td></tr>
+      <tr><td>Шаг мира</td><td id="step">0</td></tr>
+      <tr><td class="uni">Оракул учится, бит на клетку</td><td id="oracle">—</td></tr>
+      <tr><td class="god">Алгоритм бога знает правило, бит на клетку</td><td id="godbits">—</td></tr>
+      <tr><td>Дно ошибки h₂(ε)</td><td id="floor">—</td></tr>
     </table>
-    <p class="note">Ошибка в битах — насколько вас удивил исход: −log₂ вероятности, которую вы ему дали. Меньше — лучше. За уверенный промах штраф большой, поэтому честная вероятность выгоднее.</p>
+    <canvas id="trace" width="520" height="90"></canvas>
+    <div class="note">Фиолетовая линия — ошибка оракула на каждом шаге, пунктир — дно.</div>
+    <div class="model" id="model"></div>
+    <div class="note">Модель мира, которую оракул построил из опыта: вероятность, что клетка будет жива, при 0–8 живых соседях. Яркая клетка — «скорее жива».</div>
+    <div class="status" id="status"></div>
   </section>
 
-  <section class="card end" id="end" hidden></section>
+  <section class="card">
+    <details>
+      <summary>Сыграть самому: угадайте клетку</summary>
+      <p class="note">Правило B3/S23: клетка рождается при 3 живых соседях и выживает при 2 или 3, затем может перевернуться из‑за шума. Плотность поля и силу шума вам не скажут. Штриховка — соседи, которых не видно.</p>
+      <div class="grid" id="mgrid"></div>
+      <p class="center"><b>Будет ли центральная клетка жива на следующем шаге?</b></p>
+      <div class="choices" id="choices"></div>
+      <p class="center" id="mresult"></p>
+      <button class="wide" id="mnext" hidden>Следующий ход</button>
+      <table>
+        <tr><td>Ход</td><td id="mround">1 из 20</td></tr>
+        <tr><td class="you">Вы, бит на ход</td><td id="you">—</td></tr>
+        <tr><td class="uni">Учащийся оракул</td><td id="uni">—</td></tr>
+        <tr><td class="god">Алгоритм бога</td><td id="god">—</td></tr>
+      </table>
+      <div id="mend"></div>
+    </details>
+  </section>
 
-  <p class="note">Игра следует аксиомам и теоремам Т1–Т3 из <a href="https://github.com/werasaimon/PREPLEXION/blob/main/HYPOTHESIS.md">гипотезы</a>. Ответить на главный вопрос — в <a href="https://github.com/werasaimon/PREPLEXION/issues">обсуждении на GitHub</a>.</p>
+  <p class="note">Ошибка в битах — насколько исход удивил предсказателя: −log₂ вероятности, которую он ему дал. Всё, что считает страница, следует аксиомам и теоремам Т1–Т3 из <a href="https://github.com/werasaimon/PREPLEXION/blob/main/HYPOTHESIS.md">гипотезы</a>. <a href="https://github.com/werasaimon/PREPLEXION/issues">Ответить на вопрос</a>.</p>
 </main>
 <script>
-// MATH-BEGIN — всё, что считает игра, следует аксиомам А1–А3 и теоремам Т1–Т3 из HYPOTHESIS.md.
+// MATH-BEGIN — аксиомы А1–А3 и теоремы Т1–Т3 из HYPOTHESIS.md.
+const aliveNext = (centre, neighbours) => neighbours === 3 || (centre === 1 && neighbours === 2);
+const h2 = p => p <= 0 || p >= 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
+const binom = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
+const surprise = (p, outcome) => -Math.log2(outcome ? p : 1 - p);
+
+// А1–А3 на торе n×n: шаг B3/S23 и переворот с вероятностью eps. Контекст клетки — (центр, число живых соседей).
+function lifeStep(grid, n, eps, random) {
+  const next = new Uint8Array(n * n), context = new Uint8Array(n * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let count = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+      if (dy || dx) count += grid[((y + dy + n) % n) * n + (x + dx + n) % n];
+    const i = y * n + x, centre = grid[i];
+    context[i] = centre * 9 + count;
+    next[i] = (aliveNext(centre, count) !== (random() < eps)) ? 1 : 0;
+  }
+  return {next, context};
+}
+
+// Т3 для непрерывного списка миров: оценка Кричевского — Трофимова по каждому из 18 контекстов.
+// Это байесовская смесь по всем локальным правилам и уровням шума; переплата — O(log n) бит на контекст.
+function createLearner() { return {alive: new Float64Array(18), seen: new Float64Array(18)}; }
+const predict = (learner, ctx) => (learner.alive[ctx] + 0.5) / (learner.seen[ctx] + 1);
+function learn(learner, context, next) {
+  for (let i = 0; i < context.length; i++) { learner.alive[context[i]] += next[i]; learner.seen[context[i]] += 1; }
+}
+
+// Т1: алгоритм бога знает правило и шум; его ошибка в среднем равна h2(eps) на клетку (Т2).
+function scoreStep(learner, context, next, eps) {
+  let oracle = 0, god = 0;
+  for (let i = 0; i < next.length; i++) {
+    const ctx = context[i], rule = aliveNext(ctx >= 9 ? 1 : 0, ctx % 9) ? 1 : 0;
+    oracle += surprise(predict(learner, ctx), next[i]);
+    god += eps === 0 ? 0 : surprise(rule ? 1 - eps : eps, next[i]);
+  }
+  return {oracle: oracle / next.length, god: god / next.length};
+}
+
+// Ручная игра: клетка и четыре соседа видны, четыре диагональных скрыты.
 const WORLDS = [];
 for (const rho of [0.2, 0.38, 0.6]) for (const eps of [0, 0.01, 0.05]) WORLDS.push({rho, eps});
-const binom = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return r; };
-const aliveNext = (centre, neighbours) => neighbours === 3 || (centre === 1 && neighbours === 2);
-
-// Т1: алгоритм бога — условная вероятность при показаниях датчика.
 function ideal(centre, seen, world, hidden = 4) {
   let p = 0;
-  for (let k = 0; k <= hidden; k++) {
-    const weight = binom(hidden, k) * world.rho ** k * (1 - world.rho) ** (hidden - k);
-    p += weight * (aliveNext(centre, seen + k) ? 1 - world.eps : world.eps);
-  }
+  for (let k = 0; k <= hidden; k++)
+    p += binom(hidden, k) * world.rho ** k * (1 - world.rho) ** (hidden - k) * (aliveNext(centre, seen + k) ? 1 - world.eps : world.eps);
   return p;
 }
-
-// Дно ошибки H(Y | датчик) в битах — не ниже h2(eps) по Т2.
-const h2 = p => p <= 0 || p >= 1 ? 0 : -p * Math.log2(p) - (1 - p) * Math.log2(1 - p);
-function floor(world) {
+function floorOf(world) {
   let total = 0;
-  for (const centre of [0, 1]) for (let seen = 0; seen <= 4; seen++) {
-    const weight = (centre ? world.rho : 1 - world.rho) * binom(4, seen) * world.rho ** seen * (1 - world.rho) ** (4 - seen);
-    total += weight * h2(ideal(centre, seen, world));
-  }
+  for (const centre of [0, 1]) for (let seen = 0; seen <= 4; seen++)
+    total += (centre ? world.rho : 1 - world.rho) * binom(4, seen) * world.rho ** seen * (1 - world.rho) ** (4 - seen) * h2(ideal(centre, seen, world));
   return total;
 }
-
-// Т3: универсальный оракул взвешивает миры по тому, как они объясняли прошлые исходы.
 function mixture(weights, centre, seen) {
-  const sum = weights.reduce((a, b) => a + b, 0);
-  return WORLDS.reduce((p, w, i) => p + weights[i] * ideal(centre, seen, w), 0) / sum;
+  return WORLDS.reduce((p, w, i) => p + weights[i] * ideal(centre, seen, w), 0) / weights.reduce((a, b) => a + b, 0);
 }
 function update(weights, centre, seen, outcome) {
   const next = WORLDS.map((w, i) => weights[i] * (outcome ? ideal(centre, seen, w) : 1 - ideal(centre, seen, w)));
   const sum = next.reduce((a, b) => a + b, 0);
   return next.map(x => x / sum);
 }
-const bits = (p, outcome) => -Math.log2(outcome ? p : 1 - p);
-
-// Один эпизод: случайный суп с плотностью rho, один шаг B3/S23, переворот с вероятностью eps.
 function episode(world, random) {
   const cells = Array.from({length: 9}, () => random() < world.rho ? 1 : 0);
-  const orth = [1, 3, 5, 7], diag = [0, 2, 6, 8];
-  const seen = orth.reduce((s, i) => s + cells[i], 0);
-  const hiddenAlive = diag.reduce((s, i) => s + cells[i], 0);
+  const seen = [1, 3, 5, 7].reduce((s, i) => s + cells[i], 0), hidden = [0, 2, 6, 8].reduce((s, i) => s + cells[i], 0);
   const flip = random() < world.eps;
-  const outcome = (aliveNext(cells[4], seen + hiddenAlive) !== flip) ? 1 : 0;
-  return {cells, centre: cells[4], seen, flip, outcome};
+  return {cells, centre: cells[4], seen, flip, outcome: (aliveNext(cells[4], seen + hidden) !== flip) ? 1 : 0};
 }
 // MATH-END
 
-const ROUNDS = 20, CHOICES = [0.01, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99];
 const $ = id => document.getElementById(id);
-let world, weights, round, totals, current;
 
-function start() {
-  world = WORLDS[Math.floor(Math.random() * WORLDS.length)];
-  weights = WORLDS.map(() => 1 / WORLDS.length);
-  round = 0; totals = {you: 0, uni: 0, god: 0};
-  $("end").hidden = true;
-  nextRound();
+// ——— Мир играет сам ———
+const N = 48, RHO = 0.38, TOLERANCE = 0.002;
+let grid, learner, eps = 0.01, step, excess, trace, running = true, done = false;
+const ctx = $("world").getContext("2d"), image = ctx.createImageData(N, N);
+
+function newWorld() {
+  grid = Uint8Array.from({length: N * N}, () => Math.random() < RHO ? 1 : 0);
+  learner = createLearner(); step = 0; excess = 1; trace = []; done = false; running = true;
+  $("pause").textContent = "Пауза"; $("status").textContent = "Оракул смотрит на мир и учится…";
+  $("floor").textContent = h2(eps).toFixed(3);
+  document.querySelectorAll("[data-eps]").forEach(b => b.classList.toggle("on", +b.dataset.eps === eps));
+  draw();
 }
 
-function draw(reveal) {
-  $("grid").innerHTML = current.cells.map((v, i) => {
-    const hidden = [0, 2, 6, 8].includes(i) && !reveal;
-    const cls = ["cell", hidden ? "fog" : v ? "alive" : "", i === 4 ? "centre" : ""].join(" ");
-    return `<div class="${cls}">${hidden ? "?" : ""}</div>`;
-  }).join("");
+function draw() {
+  for (let i = 0; i < N * N; i++) {
+    const c = grid[i] ? [255, 154, 60] : [27, 34, 52];
+    image.data.set([...c, 255], i * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  const cells = ['<div class="label"></div>', ...Array.from({length: 9}, (_, k) => `<div class="head">${k}</div>`)];
+  for (const [label, centre] of [["Рождение", 0], ["Выживание", 1]]) {
+    cells.push(`<div class="label">${label}</div>`);
+    for (let k = 0; k < 9; k++) {
+      const c = centre * 9 + k, p = predict(learner, c), seen = learner.seen[c];
+      const glow = Math.round(p * 255), dim = seen ? 1 : 0.35;
+      cells.push(`<div title="наблюдений: ${seen}" style="background:rgba(${glow},${Math.round(glow * 0.6)},${Math.round(60 + 120 * (1 - p))},${dim});color:${p > 0.5 ? "#111" : "#cfd6e6"}">${Math.round(p * 100)}</div>`);
+    }
+  }
+  $("model").innerHTML = cells.join("");
+  const t = $("trace").getContext("2d"), w = $("trace").width, h = $("trace").height;
+  t.clearRect(0, 0, w, h);
+  const y = v => h - 4 - Math.min(v, 1) * (h - 8);
+  t.setLineDash([5, 4]); t.strokeStyle = "#5fb3ff"; t.beginPath(); t.moveTo(0, y(h2(eps))); t.lineTo(w, y(h2(eps))); t.stroke();
+  t.setLineDash([]); t.strokeStyle = "#b48cff"; t.lineWidth = 2; t.beginPath();
+  trace.forEach((v, i) => { const x = trace.length < 2 ? 0 : i / (trace.length - 1) * w; i ? t.lineTo(x, y(v)) : t.moveTo(x, y(v)); });
+  t.stroke();
 }
 
-function nextRound() {
-  round++;
-  current = episode(world, Math.random);
-  draw(false);
-  $("round").textContent = `${round} из ${ROUNDS}`;
-  $("result").textContent = "";
-  $("next").hidden = true;
-  $("choices").innerHTML = CHOICES.map(p => `<button data-p="${p}">${Math.round(p * 100)}%</button>`).join("");
-  $("choices").querySelectorAll("button").forEach(b => b.onclick = () => answer(+b.dataset.p));
-}
-
-function answer(p) {
-  const {centre, seen, outcome, flip} = current;
-  const uni = mixture(weights, centre, seen), god = ideal(centre, seen, world);
-  const you = bits(p, outcome);
-  totals.you += you; totals.uni += bits(uni, outcome); totals.god += bits(god, outcome);
-  weights = update(weights, centre, seen, outcome);
-  $("choices").querySelectorAll("button").forEach(b => b.disabled = true);
-  draw(true);
-  $("grid").children[4].className = "cell centre" + (outcome ? " alive" : "");
-  $("result").innerHTML = `Клетка ${outcome ? "<b>жива</b>" : "<b>мертва</b>"}${flip ? " — <b>шум перевернул её</b>" : ""}.<br>` +
-    `Вы: ${you.toFixed(2)} бита · бог давал ${Math.round(god * 100)}% и потерял ${bits(god, outcome).toFixed(2)}`;
-  for (const k of ["you", "uni", "god"]) $(k).textContent = (totals[k] / round).toFixed(3);
-  if (round < ROUNDS) { $("next").hidden = false; return; }
-  finish();
+function tick() {
+  if (!running) return;
+  const {next, context} = lifeStep(grid, N, eps, Math.random);
+  const score = scoreStep(learner, context, next, eps);
+  learn(learner, context, next);
+  grid = next; step++;
+  excess = 0.9 * excess + 0.1 * (score.oracle - score.god);
+  trace.push(score.oracle); if (trace.length > 300) trace.shift();
+  $("step").textContent = step;
+  $("oracle").textContent = score.oracle.toFixed(3);
+  $("godbits").textContent = score.god.toFixed(3);
+  draw();
+  if (!done && step >= 30 && excess < TOLERANCE) finish();
 }
 
 function finish() {
-  const f = floor(world);
-  const avg = k => (totals[k] / ROUNDS).toFixed(3);
-  $("end").hidden = false;
-  $("end").innerHTML = `<h2>Мир раскрыт</h2>
-    <p>Плотность жизни ${world.rho}, шум ${world.eps}. Дно ошибки этого мира — <b>${f.toFixed(3)} бита на ход</b>: так в среднем ошибается даже алгоритм бога. Ниже в среднем не опустится никто (Т1, Т2).</p>
-    <p>Вы — <span class="you">${avg("you")}</span>, учащийся оракул — <span class="uni">${avg("uni")}</span>, бог — <span class="god">${avg("god")}</span>. За 20 ходов случай мог помочь любому, но на длинной дистанции бог побеждает всех, а учащийся оракул его догоняет (Т3).</p>
-    <p><b>Аргумент.</b> Алгоритм бога существует, даже он ошибается, и ему можно научиться по опыту.</p>
-    <p><b>Контраргумент.</b> Все трое играли <i>снаружи</i> мира. Вырастет ли такой оракул из клеток самой «Игры жизни», из одного маленького семени, — неизвестно.</p>
-    <p><a href="https://github.com/werasaimon/PREPLEXION/issues">Ответить на вопрос</a></p>
-    <button class="wide" id="again">Сыграть ещё</button>`;
-  $("again").onclick = start;
+  done = true; running = false; $("pause").textContent = "Дальше";
+  let found = 0, known = 0;
+  for (let c = 0; c < 18; c++) if (learner.seen[c] >= 20) {
+    known++; found += (predict(learner, c) > 0.5) === aliveNext(c >= 9 ? 1 : 0, c % 9);
+  }
+  $("status").innerHTML = `<b>Идеал в рамках возможного достигнут за ${step} шагов.</b> Оракул ошибается почти ровно на дно ${h2(eps).toFixed(3)} бита на клетку — дальше учиться нечему: остаток — шум, его не предскажет никто (Т2). ` +
+    `Он сам открыл правило B3/S23 в ${found} из ${known} ситуаций, которые видел достаточно часто.<br><br>` +
+    `<b>Аргумент:</b> модель мира выросла из опыта. <b>Контраргумент:</b> оракул — программа <i>снаружи</i> мира. Может ли он вырасти из клеток самой «Жизни»? <a href="https://github.com/werasaimon/PREPLEXION/issues">Ответить</a>`;
 }
 
-$("next").onclick = nextRound;
-start();
+$("pause").onclick = () => { running = !running; $("pause").textContent = running ? "Пауза" : "Дальше"; };
+$("reset").onclick = newWorld;
+document.querySelectorAll("[data-eps]").forEach(b => b.onclick = () => { eps = +b.dataset.eps; newWorld(); });
+newWorld();
+setInterval(tick, 90);
+
+// ——— Сыграть самому ———
+const ROUNDS = 20, CHOICES = [0.01, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99];
+let world, weights, round, totals, current;
+
+function mstart() {
+  world = WORLDS[Math.floor(Math.random() * WORLDS.length)];
+  weights = WORLDS.map(() => 1 / WORLDS.length); round = 0; totals = {you: 0, uni: 0, god: 0};
+  $("mend").innerHTML = ""; mnext();
+}
+function mdraw(reveal) {
+  $("mgrid").innerHTML = current.cells.map((v, i) => {
+    const hidden = [0, 2, 6, 8].includes(i) && !reveal;
+    return `<div class="cell ${hidden ? "fog" : v ? "alive" : ""} ${i === 4 ? "centre" : ""}">${hidden ? "?" : ""}</div>`;
+  }).join("");
+}
+function mnext() {
+  round++; current = episode(world, Math.random); mdraw(false);
+  $("mround").textContent = `${round} из ${ROUNDS}`; $("mresult").textContent = ""; $("mnext").hidden = true;
+  $("choices").innerHTML = CHOICES.map(p => `<button data-p="${p}">${Math.round(p * 100)}%</button>`).join("");
+  $("choices").querySelectorAll("button").forEach(b => b.onclick = () => manswer(+b.dataset.p));
+}
+function manswer(p) {
+  const {centre, seen, outcome, flip} = current;
+  const uni = mixture(weights, centre, seen), god = ideal(centre, seen, world), you = surprise(p, outcome);
+  totals.you += you; totals.uni += surprise(uni, outcome); totals.god += surprise(god, outcome);
+  weights = update(weights, centre, seen, outcome);
+  $("choices").querySelectorAll("button").forEach(b => b.disabled = true);
+  mdraw(true); $("mgrid").children[4].className = "cell centre" + (outcome ? " alive" : "");
+  $("mresult").innerHTML = `Клетка ${outcome ? "<b>жива</b>" : "<b>мертва</b>"}${flip ? " — <b>шум перевернул её</b>" : ""}. Вы: ${you.toFixed(2)} бита · бог давал ${Math.round(god * 100)}%`;
+  for (const k of ["you", "uni", "god"]) $(k).textContent = (totals[k] / round).toFixed(3);
+  if (round < ROUNDS) { $("mnext").hidden = false; return; }
+  $("mend").innerHTML = `<p>Мир раскрыт: плотность ${world.rho}, шум ${world.eps}. Дно ошибки — <b>${floorOf(world).toFixed(3)} бита</b>: в среднем ниже не опустится никто (Т1, Т2). За 20 ходов случай мог помочь любому, но на длинной дистанции бог побеждает всех, а учащийся оракул его догоняет (Т3).</p><button class="wide" id="magain">Сыграть ещё</button>`;
+  $("magain").onclick = mstart;
+}
+$("mnext").onclick = mnext;
+mstart();
 </script>
 </html>
