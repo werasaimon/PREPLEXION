@@ -65,6 +65,7 @@ summary{cursor:pointer;font-weight:600}
       <div class="sw" style="background:var(--alive)"></div><div>живая клетка сейчас</div>
       <div class="sw" style="background:rgba(95,179,255,.7)"></div><div><b>прогноз</b>: оракул ждёт, что клетка будет жива. Чем ярче, тем увереннее</div>
       <div class="sw" style="border:2px solid var(--red)"></div><div>оракул ошибся</div>
+      <div class="sw" style="border:3px solid #ffd84d"></div><div><b>глаз оракула</b>: за круг он узнаёт исход только одной клетки. Опыт копится медленно, поэтому учёба видна</div>
       <div class="sw" style="background:radial-gradient(#fff 35%,transparent 40%)"></div><div>шум: этого не предсказал бы никто, даже алгоритм бога</div>
     </div>
     <div class="row">
@@ -241,13 +242,13 @@ function chart(id, data, ceiling) {
 }
 
 // ——— Мир 1: круг «вижу → предсказываю → сверяю → исправляю» ———
-const N = 32, CELL = 12, RHO = 0.38, TOLERANCE = 0.002, PHASES = 4;
+const N = 32, CELL = 12, RHO = 0.38, STEADY = 10;
 const g = $("world").getContext("2d");
-let accuracy = [], visited, grid, learner, eps = 0, turn, phase, pending, excess, running, done, fast = false, burst = false, timer;
+let accuracy = [], visited, grid, learner, eps = 0, turn, phase, pending, steady, running, done, fast = false, burst = false, timer;
 
 function newWorld() {
   grid = Uint8Array.from({length: N * N}, () => Math.random() < RHO ? 1 : 0);
-  learner = createLearner(); accuracy = []; visited = new Map(); turn = 0; phase = 0; pending = null; excess = 1; running = true; done = false;
+  learner = createLearner(); accuracy = []; visited = new Map(); turn = 0; phase = 0; pending = null; steady = 0; running = true; done = false;
   $("pause").textContent = "Пауза"; $("status").textContent = "Оракул ещё ничего не знает: его прогноз — ровный туман.";
   $("floor").textContent = `${h2(eps).toFixed(3)} бита`;
   for (const id of ["wrong", "noise", "oracle"]) $(id).textContent = "—";
@@ -268,6 +269,7 @@ function paint() {
       else if ((pending.forecast[i] > 0.5) !== (pending.next[i] === 1)) { g.strokeStyle = "#ff4d5e"; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, CELL - 2, CELL - 2); }
     }
   }
+  if (pending && phase > 0) { const e = pending.eye; g.strokeStyle = "#ffd84d"; g.lineWidth = 3; g.strokeRect((e % N) * CELL - 3, Math.floor(e / N) * CELL - 3, CELL + 6, CELL + 6); }
   document.querySelectorAll("#cycle span").forEach((s, k) => s.classList.toggle("on", k === phase));
 }
 
@@ -289,7 +291,7 @@ function advance() {
   if (phase === 0) {
     // предсказываю: мир уже сделал шаг, но оракул его не видит; он рисует прогноз по своей модели
     const {next, context, flips} = lifeStep(grid, N, eps, Math.random);
-    pending = {next, context, flips, forecast: Array.from(context, c => predict(learner, c))};
+    pending = {next, context, flips, eye: Math.floor(Math.random() * N * N), forecast: Array.from(context, c => predict(learner, c))};
     phase = 1;
   } else if (phase === 1) {
     // сверяю: настоящее наступило
@@ -298,21 +300,21 @@ function advance() {
     let wrong = 0, noise = 0;
     for (let i = 0; i < next.length; i++) if ((forecast[i] > 0.5) !== (next[i] === 1)) { wrong++; noise += flips[i]; }
     const score = scoreStep(learner, context, next, eps);
-    excess = 0.9 * excess + 0.1 * (score.oracle - score.god);
+    steady = wrong === noise ? steady + 1 : 0;
     $("wrong").textContent = wrong; $("noise").textContent = noise;
     accuracy.push(100 * (1 - wrong / next.length)); if (accuracy.length > 400) accuracy.shift();
     chart("acc", accuracy, 100 * (1 - eps));
     $("oracle").textContent = `${score.oracle.toFixed(3)} бита`;
   } else if (phase === 2) {
     // исправляю: опыт входит в модель
-    learn(learner, pending.context, pending.next);
+    learn(learner, [pending.context[pending.eye]], [pending.next[pending.eye]]);
     phase = 3; model();
   } else {
     grid = pending.next; turn++; phase = 0;
     $("step").textContent = turn;
     if (frozen()) return;
     if (turn === 3) $("status").textContent = "Туман собирается: оракул начинает понимать закон мира.";
-    if (!done && turn >= 30 && excess < TOLERANCE) return finish();
+    if (!done && steady >= STEADY) return finish();
   }
   paint();
 }
