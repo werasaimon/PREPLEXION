@@ -73,6 +73,8 @@ summary{cursor:pointer;font-weight:600}
       <tr><td class="uni">Ошибка оракула, бит на клетку</td><td id="oracle">—</td></tr>
       <tr><td class="god">Дно — ошибка алгоритма бога</td><td id="floor">—</td></tr>
     </table>
+    <canvas id="acc" width="520" height="130" style="margin-top:12px"></canvas>
+    <div class="note"><b>Учится или тупеет?</b> <span class="uni">Фиолетовая линия</span> — доля клеток, которые оракул угадал на каждом круге. <span class="god">Синий пунктир</span> — потолок 1 − ε: выше не прыгнет даже алгоритм бога. Линия поднимается к потолку и держится там.</div>
     <div class="model" id="model"></div>
     <div class="note">Модель мира, которую оракул собрал из опыта: шанс в процентах, что клетка будет жива, при 0–8 живых соседях. <b>Синяя рамка — правильный ответ</b> (так знает алгоритм бога). Когда яркие клетки встали в рамки, оракул выучил закон мира.</div>
     <div class="status" id="status"></div>
@@ -98,6 +100,8 @@ summary{cursor:pointer;font-weight:600}
       <tr><td class="uni">Воображение оракула расходится с алгоритмом бога</td><td id="sdiff">—</td></tr>
       <tr><td class="god">Горизонт: даже бог ошибается в каждой четвёртой клетке</td><td id="shorizon">—</td></tr>
     </table>
+    <canvas id="sacc" width="520" height="130" style="margin-top:12px"></canvas>
+    <div class="note"><span class="uni">Фиолетовая линия</span> — насколько воображение оракула совпадает с алгоритмом бога, шаг за шагом через все эпизоды. Нажмите «Стереть память» — и увидите, как система тупеет и учится заново.</div>
     <div class="model" id="smodel" style="grid-template-columns:auto repeat(8,1fr)"></div>
     <div class="note">Память оракула: шанс жизни снизу для каждой тройки клеток сверху (■ — живая). <b>Синяя рамка — закон мира</b>: клетка жива, если жив ровно один из двух крайних соседей. Алгоритм бога знает его заранее и видит будущее по формуле Люка; его ошибка (1 − (1 − 2ε)<sup>m</sup>)/2 растёт с дальностью прогноза — это горизонт.</div>
     <div class="status" id="sstatus"></div>
@@ -208,19 +212,32 @@ function godMiss(t, eps) {
 
 const $ = id => document.getElementById(id);
 
+// График «выше — лучше»: проценты от 50 до 100, пунктир — потолок.
+function chart(id, data, ceiling) {
+  const c = $(id), t = c.getContext("2d"), w = c.width, h = c.height, left = 34;
+  const y = v => 6 + (100 - Math.max(50, Math.min(100, v))) / 50 * (h - 12);
+  t.clearRect(0, 0, w, h); t.font = "11px system-ui"; t.fillStyle = "#8a93a8"; t.strokeStyle = "#26304a"; t.lineWidth = 1;
+  for (const v of [50, 75, 100]) { t.beginPath(); t.moveTo(left, y(v)); t.lineTo(w, y(v)); t.stroke(); t.fillText(`${v}%`, 0, y(v) + 4); }
+  if (ceiling !== null) { t.setLineDash([5, 4]); t.strokeStyle = "#5fb3ff"; t.beginPath(); t.moveTo(left, y(ceiling)); t.lineTo(w, y(ceiling)); t.stroke(); t.setLineDash([]); }
+  if (data.length < 2) return;
+  const x = i => left + i / Math.max(data.length - 1, 30) * (w - left);
+  t.strokeStyle = "#b48cff"; t.lineWidth = 2; t.beginPath();
+  data.forEach((v, i) => i ? t.lineTo(x(i), y(v)) : t.moveTo(x(i), y(v))); t.stroke();
+}
+
 // ——— Мир 1: круг «вижу → предсказываю → сверяю → исправляю» ———
 const N = 32, CELL = 12, RHO = 0.38, TOLERANCE = 0.002, PHASES = 4;
 const g = $("world").getContext("2d");
-let grid, learner, eps = 0.01, turn, phase, pending, excess, running, done, fast = false, timer;
+let accuracy = [], grid, learner, eps = 0.01, turn, phase, pending, excess, running, done, fast = false, timer;
 
 function newWorld() {
   grid = Uint8Array.from({length: N * N}, () => Math.random() < RHO ? 1 : 0);
-  learner = createLearner(); turn = 0; phase = 0; pending = null; excess = 1; running = true; done = false;
+  learner = createLearner(); accuracy = []; turn = 0; phase = 0; pending = null; excess = 1; running = true; done = false;
   $("pause").textContent = "Пауза"; $("status").textContent = "Оракул ещё ничего не знает: его прогноз — ровный туман.";
   $("floor").textContent = `${h2(eps).toFixed(3)} бита`;
   for (const id of ["wrong", "noise", "oracle"]) $(id).textContent = "—";
   document.querySelectorAll("[data-eps]").forEach(b => b.classList.toggle("on", +b.dataset.eps === eps));
-  paint(); model();
+  paint(); model(); chart("acc", accuracy, 100 * (1 - eps));
 }
 
 function paint() {
@@ -267,6 +284,8 @@ function advance() {
     const score = scoreStep(learner, context, next, eps);
     excess = 0.9 * excess + 0.1 * (score.oracle - score.god);
     $("wrong").textContent = wrong; $("noise").textContent = noise;
+    accuracy.push(100 * (1 - wrong / next.length)); if (accuracy.length > 400) accuracy.shift();
+    chart("acc", accuracy, 100 * (1 - eps));
     $("oracle").textContent = `${score.oracle.toFixed(3)} бита`;
   } else if (phase === 2) {
     // исправляю: опыт входит в модель
@@ -298,7 +317,7 @@ newWorld(); schedule();
 // ——— Мир 2: треугольник Серпинского — память и воображение ———
 const T = 64, W = 4 * T + 1, CENTRE = 2 * T, PX = 4, DREAMS = 48;
 const s2 = $("sier").getContext("2d");
-let srow, st, seps = 0.001, swait, rows, memory, dream, era = 0, settled = false;
+let match = [], srow, st, seps = 0.001, swait, rows, memory, dream, era = 0, settled = false;
 const triple = (row, i) => (row[(i - 1 + W) % W] << 2) | (row[i] << 1) | row[(i + 1) % W];
 const rule90 = c => ((c >> 2) ^ c) & 1;
 const recall = c => (memory.alive[c] + 0.5) / (memory.seen[c] + 1);
@@ -375,6 +394,7 @@ function stick() {
   imagine();
   const diff = divergence();
   $("sdiff").textContent = st < T ? `${(diff * 100).toFixed(1)}%` : "—";
+  if (st < T) { match.push(100 * (1 - diff)); if (match.length > 600) match.shift(); chart("sacc", match, null); }
   if (!settled && st > 4 && st < T - 8 && diff < 0.02) {
     settled = true;
     $("sstatus").innerHTML = `<b>Память сложилась.</b> По опыту оракул воображает то же будущее, что и алгоритм бога: треугольники Серпинского, бледнеющие к горизонту шума. Точнее не может никто (Т2).`;
